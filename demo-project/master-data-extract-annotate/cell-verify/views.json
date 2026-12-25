@@ -1,0 +1,48 @@
+{
+ "format": "cell-verify views 1",
+ "source": "demo description",
+ "generated_by": "generate-unique-views",
+ "master": "master-data-extract-annotate/db_exports/master_rows.csv",
+ "views": [
+  {
+   "id": "demo-table-1",
+   "name": "T1 Studies",
+   "title": "Table 1: Characteristics of included studies (demo)",
+   "source": "demo description",
+   "row_mode": "paper",
+   "columns": [
+    {
+     "column": "Study",
+     "display": "Study",
+     "role": "requested"
+    },
+    {
+     "column": "Country",
+     "display": "Country",
+     "role": "requested"
+    },
+    {
+     "column": "Total eyes (n)",
+     "display": "Eyes, n",
+     "role": "requested"
+    },
+    {
+     "column": "Mean age (years)",
+     "display": "Age, years (mean)",
+     "role": "requested"
+    },
+    {
+     "column": "Follow-up (months)",
+     "display": "Follow-up, months",
+     "role": "requested"
+    }
+   ],
+   "filters": {},
+   "types": [],
+   "sort": null,
+   "notes": "Demo view: one row per paper.",
+   "updated_at": "2026-12-15T00:00:00Z",
+   "updated_by": "generate-unique-views"
+  }
+ ]
+}

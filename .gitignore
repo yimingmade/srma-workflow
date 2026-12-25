@@ -1,0 +1,12 @@
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+.venv/
+setup-log.txt
+# Cell Verify writes corrections next to a project; keep the demo clean
+demo-project/master-data-extract-annotate/cell-verify/*
+!demo-project/master-data-extract-annotate/cell-verify/views.json
+skills-for-claude-app/
+*.skill
+.ruff_cache/

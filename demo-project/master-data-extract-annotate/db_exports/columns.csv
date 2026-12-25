@@ -1,0 +1,10 @@
+column_name,group_id,group_name,colour_hex,origin,annotate,level,position
+master_row_id,G0,Keys and analysis (not annotated),#BFBFBF,demo,False,analysis,1
+biomarker_label,G0,Keys and analysis (not annotated),#BFBFBF,demo,False,analysis,2
+Study,G1,Study and design,#6FA8DC,demo,True,study,3
+PMID,G1,Study and design,#6FA8DC,demo,False,study,4
+Country,G1,Study and design,#6FA8DC,demo,True,study,5
+Total eyes (n),G2,Baseline population,#93C47D,demo,True,study,6
+Mean age (years),G2,Baseline population,#93C47D,demo,True,study,7
+Follow-up (months),G3,Cohort and methods,#B4A7D6,demo,True,study,8
+HR (95% CI),G5,Results,#F6B26B,demo,True,estimate,9

@@ -1,0 +1,7 @@
+master_row_id,biomarker_label,Study,PMID,Country,Total eyes (n),Mean age (years),Follow-up (months),HR (95% CI)
+D001,Biomarker X,"Demo A et al., 2021",900001,Atlantis,412,71.8,36,1.84 (1.21-2.80)
+D002,Biomarker Y,"Demo A et al., 2021",900001,Atlantis,412,71.8,36,2.37 (1.50-3.74)
+D003,Biomarker X,"Demo B et al., 2022",900002,Lemuria,268,72.4,24,1.42 (0.98-2.06)
+D004,Biomarker Y,"Demo B et al., 2022",900002,Lemuria,268,72.4,24,3.10 (1.88-5.11)
+D005,Biomarker X,"Demo C et al., 2023",900003,Avalon,590,69.5,60,2.05 (1.55-2.71)
+D006,Biomarker Y,"Demo C et al., 2023",900003,Avalon,590,69.5,60,1.66 (1.12-2.46)

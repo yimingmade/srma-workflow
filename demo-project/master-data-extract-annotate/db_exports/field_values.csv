@@ -1,0 +1,43 @@
+value_id,master_row_id,column_name,value,status,previous_value,page_number,quote,note,source
+D001|Study,D001,Study,"Demo A et al., 2021",confirmed,,1.0,,,values/900001.json
+D001|PMID,D001,PMID,900001,external_source,,,,"Demo ID, not a real PMID.",values/900001.json
+D001|Country,D001,Country,Atlantis,confirmed,,1.0,,,values/900001.json
+D001|Total eyes (n),D001,Total eyes (n),412,confirmed,,1.0,,,values/900001.json
+D001|Mean age (years),D001,Mean age (years),71.8,confirmed,,1.0,,,values/900001.json
+D001|Follow-up (months),D001,Follow-up (months),36,confirmed,,1.0,,,values/900001.json
+D001|HR (95% CI),D001,HR (95% CI),1.84 (1.21-2.80),confirmed,,1.0,,,values/900001.json
+D002|Study,D002,Study,"Demo A et al., 2021",confirmed,,1.0,,,values/900001.json
+D002|PMID,D002,PMID,900001,external_source,,,,"Demo ID, not a real PMID.",values/900001.json
+D002|Country,D002,Country,Atlantis,confirmed,,1.0,,,values/900001.json
+D002|Total eyes (n),D002,Total eyes (n),412,confirmed,,1.0,,,values/900001.json
+D002|Mean age (years),D002,Mean age (years),71.8,confirmed,,1.0,,,values/900001.json
+D002|Follow-up (months),D002,Follow-up (months),36,confirmed,,1.0,,,values/900001.json
+D002|HR (95% CI),D002,HR (95% CI),2.37 (1.50-3.74),confirmed,,1.0,,,values/900001.json
+D003|Study,D003,Study,"Demo B et al., 2022",confirmed,,1.0,,,values/900002.json
+D003|PMID,D003,PMID,900002,external_source,,,,"Demo ID, not a real PMID.",values/900002.json
+D003|Country,D003,Country,Lemuria,confirmed,,1.0,,,values/900002.json
+D003|Total eyes (n),D003,Total eyes (n),268,confirmed,,1.0,,,values/900002.json
+D003|Mean age (years),D003,Mean age (years),72.4,extracted,,1.0,,Training example: compare this cell with the highlighted PDF.,values/900002.json
+D003|Follow-up (months),D003,Follow-up (months),24,confirmed,,1.0,,,values/900002.json
+D003|HR (95% CI),D003,HR (95% CI),1.42 (0.98-2.06),confirmed,,1.0,,,values/900002.json
+D004|Study,D004,Study,"Demo B et al., 2022",confirmed,,1.0,,,values/900002.json
+D004|PMID,D004,PMID,900002,external_source,,,,"Demo ID, not a real PMID.",values/900002.json
+D004|Country,D004,Country,Lemuria,confirmed,,1.0,,,values/900002.json
+D004|Total eyes (n),D004,Total eyes (n),268,confirmed,,1.0,,,values/900002.json
+D004|Mean age (years),D004,Mean age (years),72.4,extracted,,1.0,,Training example: compare this cell with the highlighted PDF.,values/900002.json
+D004|Follow-up (months),D004,Follow-up (months),24,confirmed,,1.0,,,values/900002.json
+D004|HR (95% CI),D004,HR (95% CI),3.10 (1.88-5.11),confirmed,,1.0,,,values/900002.json
+D005|Study,D005,Study,"Demo C et al., 2023",confirmed,,1.0,,,values/900003.json
+D005|PMID,D005,PMID,900003,external_source,,,,"Demo ID, not a real PMID.",values/900003.json
+D005|Country,D005,Country,Avalon,confirmed,,1.0,,,values/900003.json
+D005|Total eyes (n),D005,Total eyes (n),590,confirmed,,1.0,,,values/900003.json
+D005|Mean age (years),D005,Mean age (years),69.5,confirmed,,1.0,,,values/900003.json
+D005|Follow-up (months),D005,Follow-up (months),60,confirmed,,1.0,,,values/900003.json
+D005|HR (95% CI),D005,HR (95% CI),2.05 (1.55-2.71),confirmed,,1.0,,,values/900003.json
+D006|Study,D006,Study,"Demo C et al., 2023",confirmed,,1.0,,,values/900003.json
+D006|PMID,D006,PMID,900003,external_source,,,,"Demo ID, not a real PMID.",values/900003.json
+D006|Country,D006,Country,Avalon,confirmed,,1.0,,,values/900003.json
+D006|Total eyes (n),D006,Total eyes (n),590,confirmed,,1.0,,,values/900003.json
+D006|Mean age (years),D006,Mean age (years),69.5,confirmed,,1.0,,,values/900003.json
+D006|Follow-up (months),D006,Follow-up (months),60,confirmed,,1.0,,,values/900003.json
+D006|HR (95% CI),D006,HR (95% CI),1.66 (1.12-2.46),confirmed,,1.0,,,values/900003.json

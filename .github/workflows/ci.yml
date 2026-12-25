@@ -1,0 +1,37 @@
+name: checks
+on: [push, pull_request]
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shell scripts
+        run: shellcheck -s bash install-mac.command scripts/setup.sh scripts/uninstall.sh tools/publish-to-github.sh
+      - name: PowerShell scripts parse
+        shell: pwsh
+        run: |
+          foreach ($f in 'scripts/setup.ps1','scripts/uninstall.ps1') {
+            $e = $null; $t = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f), [ref]$t, [ref]$e) | Out-Null
+            if ($e.Count) { $e | ForEach-Object { Write-Error "$f line $($_.Extent.StartLineNumber): $($_.Message)" }; exit 1 }
+          }
+      - name: Skill copies match skills/
+        run: python3 tools/sync_skills.py --check
+      - name: Test install (Linux stand-in for macOS)
+        env:
+          SRMA_ALLOW_LINUX: "1"
+        run: |
+          bash scripts/setup.sh --yes --dest "$RUNNER_TEMP/Test Folder With Spaces/SRMA-Workflow"
+          test -f "$HOME/.claude/skills/srma-extract-annotate/SKILL.md"
+          test -f "$HOME/.agents/skills/srma-tooling-1512-auto-setup/SKILL.md"
+          test -f "$HOME/.config/srma-workflow/install.json"
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test install (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\setup.ps1 -Yes -Dest "$env:RUNNER_TEMP\Test Folder\SRMA-Workflow"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (-not (Test-Path "$env:USERPROFILE\.claude\skills\srma-extract-annotate\SKILL.md")) { exit 1 }

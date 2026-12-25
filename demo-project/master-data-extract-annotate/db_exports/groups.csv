@@ -1,0 +1,6 @@
+group_id,group_name,colour_hex,opacity
+G0,Keys and analysis (not annotated),#BFBFBF,0.4
+G1,Study and design,#6FA8DC,0.4
+G2,Baseline population,#93C47D,0.4
+G3,Cohort and methods,#B4A7D6,0.4
+G5,Results,#F6B26B,0.4

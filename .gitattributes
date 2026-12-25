@@ -1,0 +1,13 @@
+* text=auto
+*.sh       text eol=lf
+*.command  text eol=lf
+*.py       text eol=lf
+*.md       text eol=lf
+*.json     text eol=lf
+*.csv      text eol=lf
+*.ps1      text eol=crlf working-tree-encoding=UTF-8
+*.cmd      text eol=crlf
+*.pdf      binary
+*.skill    binary
+*.zip      binary
+app/cell-verify-team-copy/pdf*.js  -diff linguist-vendored

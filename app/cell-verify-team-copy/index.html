@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cell-verify</title>
+<meta name="claude:search" content="cell-verify is a side-by-side checking desk for systematic review and meta-analysis data extraction. A spreadsheet of extracted values sits on the left and the annotated full-text PDF on the right; selecting a cell jumps to its highlight in the paper, and overwriting a cell logs the correction and marks the old highlight obsolete. Works on local project folders produced by the srma-extract-annotate skill. Also called a source data verification or extraction audit tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans:ital,wght@0,400;0,500;0,700;1,400&family=Fira+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
+<style>
+/* Layout idea: a proofing desk. Table left, paper right, one thin instrument bar on top.
+   Neutral cool greys so the column-group pastels (shared with the PDF highlights) carry the colour;
+   the reviewer's own corrections are the only red on the page, like a proof-reader's pen. */
+:root{
+  --bg:#EEF0EE; --surface:#FFFFFF; --sunk:#F6F7F5; --ink:#191D21; --muted:#626C73; --line:#D5DAD6; --line2:#E6E9E6;
+  --pen:#C4122F; --pen-soft:#FBE4E7; --sel:#191D21; --hit:#FFE14D; --ok:#2E8B57;
+  --font-body:"Meta","FF Meta","Fira Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-display:"Meta Bold","Meta","Fira Sans",system-ui,sans-serif;
+  --font-mono:"Fira Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#121516; --surface:#1B1F21; --sunk:#171A1C; --ink:#E7EAE8; --muted:#98A3A8; --line:#30373A; --line2:#262C2F;
+  --pen:#FF6076; --pen-soft:#3A1C22; --sel:#E7EAE8; --hit:#B89600; --ok:#5CC08A; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#121516; --surface:#1B1F21; --sunk:#171A1C; --ink:#E7EAE8; --muted:#98A3A8; --line:#30373A; --line2:#262C2F;
+  --pen:#FF6076; --pen-soft:#3A1C22; --sel:#E7EAE8; --hit:#B89600; --ok:#5CC08A; color-scheme:dark;}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:13px/1.35 var(--font-body);font-variant-numeric:tabular-nums;overflow:hidden}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--pen);outline-offset:1px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:5px;padding:4px 9px;white-space:nowrap}
+.btn:hover{border-color:var(--muted)}
+.btn[disabled]{opacity:.45;cursor:default}
+.btn.on{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.btn.pri{background:var(--ink);color:var(--surface);border-color:var(--ink);font-weight:500}
+.mono{font-family:var(--font-mono);font-size:11.5px}
+</style>
+</head>
+<body>
+
+<style>
+#start{height:100%;overflow:auto;display:grid;place-items:start center;padding:6vh 20px 40px}
+#start .card{width:min(760px,100%);display:flex;flex-direction:column;gap:22px}
+#start h1{font:700 34px/1.05 var(--font-display);margin:0;letter-spacing:-.01em}
+#start h1 span{color:var(--pen)}
+#start .lede{font-size:15px;color:var(--muted);max-width:62ch;margin:0}
+.open{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.open h2{font:700 13px var(--font-display);margin:0;text-transform:uppercase;letter-spacing:.06em}
+.open p{margin:0;color:var(--muted)}
+.open .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.open input[type=text]{flex:1;min-width:220px;border:1px solid var(--line);background:var(--sunk);border-radius:5px;padding:6px 8px;font-family:var(--font-mono);font-size:12px}
+#recents{display:flex;flex-direction:column;gap:2px}
+#recents button{border:0;background:none;text-align:left;padding:2px 0;color:var(--muted);font-family:var(--font-mono);font-size:11.5px}
+#recents button:hover{color:var(--ink);text-decoration:underline}
+.tree{font-family:var(--font-mono);font-size:11.5px;background:var(--sunk);border:1px solid var(--line2);border-radius:6px;padding:10px 12px;margin:0;white-space:pre;overflow-x:auto;color:var(--muted)}
+.tree b{color:var(--ink);font-weight:500}
+#startmsg{color:var(--pen);min-height:1.3em;white-space:pre-wrap}
+</style>
+<div id="start">
+  <div class="card">
+    <h1>cell<span>-</span>verify</h1>
+    <p class="lede">Check extracted data against the papers it came from. The table is on the left, the annotated full text on the right. Select a cell to see where its value was read; type over it when the paper says something else.</p>
+    <div class="open" id="open-desktop" hidden>
+      <h2>Open a project folder on this computer</h2>
+      <p>Corrections are saved into the project as you work, in a <span class="mono">cell-verify</span> folder beside the master table. The extraction outputs themselves are never changed.</p>
+      <div class="row"><input type="text" id="rootpath" placeholder="/path/to/analysis-folder" spellcheck="false"><button class="btn" id="choose">Choose folder…</button><button class="btn pri" id="opendesk">Open</button></div>
+      <div id="recents"></div>
+    </div>
+    <div class="open" id="open-browser">
+      <h2 id="ob-title">Open a project folder</h2>
+      <p id="ob-text">Pick the folder that holds both the master table and the annotated PDFs. Files stay on this device. In this mode corrections are kept in this browser and leave as a downloaded log file.</p>
+      <div class="row"><input type="file" id="pick" webkitdirectory multiple hidden><button class="btn pri" id="pickbtn">Choose folder…</button><button class="btn" id="install" hidden>Install as app</button></div>
+    </div>
+    <div class="open"><h2>Known project folders</h2><p>Open or choose this folder. The master table and annotated PDFs inside it are found automatically.</p><div id="presets" style="display:flex;flex-direction:column;gap:4px;word-break:break-all"></div></div>
+    <div id="startmsg" role="status"></div>
+    <div>
+      <p style="margin:0 0 6px;color:var(--muted)">Expected layout, as written by the <span class="mono">srma-extract-annotate</span> skill:</p>
+<pre class="tree">analysis-folder/
+├─ <b>master-data-extract-annotate/</b>
+│  ├─ <b>db_exports/</b>  master_rows.csv · columns.csv · field_values.csv · annotations.csv · value_annotations.csv
+│  ├─ canonical_pdfs.csv
+│  └─ cell-verify/   cell_verify_log.json   (written by this tool)
+└─ <b>&lt;fulltext folder&gt;-annotated/</b>   the highlighted PDF copies, with their subfolders</pre>
+    </div>
+  </div>
+</div>
+
+<style>
+#app{height:100%;display:flex;flex-direction:column}
+#bar{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--surface);border-bottom:1px solid var(--line);flex-wrap:wrap}
+#brand{font:700 15px var(--font-display);margin-right:2px}
+#brand span{color:var(--pen)}
+#proj{color:var(--muted);max-width:26ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:5px;overflow:hidden}
+.seg button{border:0;background:var(--surface);padding:4px 10px;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--ink);color:var(--surface)}
+#vbtns{display:inline-flex;gap:5px;flex-wrap:wrap}
+#vbtns:empty{display:none}
+.vbtn{background:#2F6FED;border-color:#2F6FED;color:#fff;font-weight:500}
+.vbtn:hover{border-color:#123E9C}
+.vbtn.on{background:#123E9C;border-color:#123E9C;box-shadow:inset 0 -3px 0 #9DBBFF}
+.sp{flex:1}
+#save{color:var(--muted);font-size:12px;max-width:34ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#save.dirty{color:var(--pen)}
+#split{flex:1;min-height:0;display:flex}
+#left{flex:0 0 52%;min-width:280px;display:flex;flex-direction:column;background:var(--surface);position:relative}
+#gutter{flex:0 0 6px;cursor:col-resize;background:var(--line)}
+#gutter:hover{background:var(--muted)}
+#right{flex:1;min-width:260px;display:flex;flex-direction:column;position:relative}
+@media (max-width:820px){#split{flex-direction:column}#left{flex:0 0 50%}#gutter{display:none}}
+</style>
+<div id="app" hidden>
+  <header id="bar">
+    <div id="brand">cell<span>-</span>verify</div>
+    <div id="proj"></div>
+    <div class="seg" id="views" role="group" aria-label="Columns shown">
+      <button data-v="all" class="on">All columns</button><button data-v="definitions">Definitions</button><button data-v="results">Results</button>
+    </div>
+    <div id="vbtns" role="group" aria-label="Table views"></div>
+    <button class="btn" id="editedonly" title="Show only rows with corrected cells">Corrected rows</button>
+    <button class="btn" id="typebtn" title="Show only rows that contain cells of the chosen types">Cell types</button>
+    <label class="chk" title="Fill every cell with the colour of its marker"><input type="checkbox" id="hl"> Highlight cells</label>
+    <button class="btn" id="rvbtn" disabled>Review</button>
+    <button class="btn" id="rowbtn" title="Add or remove rows (also on right-click in the table)">Rows</button>
+    <button class="btn" id="clearf" hidden>Clear filters</button>
+    <div class="sp"></div>
+    <div id="save" role="status"></div>
+    <button class="btn" id="undo" title="Undo (Cmd/Ctrl+Z)" disabled>Undo</button>
+    <button class="btn" id="redo" title="Redo (Shift+Cmd/Ctrl+Z)" disabled>Redo</button>
+    <button class="btn" id="export" title="Save the corrections log, review decisions and a verified copy of the table (Cmd/Ctrl+S)">Save</button>
+    <button class="btn" id="papersbtn">Papers</button>
+    <button class="btn" id="setbtn">Settings</button>
+  </header>
+  <main id="split">
+    <section id="left">
+<style>
+#detail{border-bottom:1px solid var(--line);padding:6px 10px;display:grid;grid-template-columns:minmax(0,1fr);gap:4px;background:var(--surface)}
+#dref{display:flex;gap:8px;align-items:baseline;min-width:0}
+#dref .id{font-family:var(--font-mono);font-size:11.5px;color:var(--muted);white-space:nowrap}
+#dref .col{font-weight:700;font-family:var(--font-display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#dref .sw{width:10px;height:10px;border-radius:2px;flex:none;align-self:center}
+#fx{width:100%;resize:none;border:1px solid var(--line);border-radius:4px;background:var(--sunk);padding:4px 6px;min-height:26px;max-height:92px;line-height:1.35}
+#fx.ed{border-color:var(--pen);background:var(--pen-soft)}
+#dmeta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;color:var(--muted);font-size:12px;min-height:20px}
+.pill{border:1px solid var(--line);border-radius:10px;padding:0 7px;font-size:11px;white-space:nowrap;background:var(--surface);color:var(--ink)}
+.pill.pen{border-color:var(--pen);color:var(--pen)}
+.chip{border:1px solid var(--line);border-radius:4px;padding:0 6px;font-family:var(--font-mono);font-size:11px;background:var(--surface);color:var(--ink);display:inline-flex;gap:5px;align-items:center}
+.chip.obs{text-decoration:line-through;color:var(--muted);background:repeating-linear-gradient(135deg,transparent 0 4px,var(--line2) 4px 6px)}
+.chip.man{border-style:dashed;border-color:var(--pen)}
+.chip .x{border:0;background:none;padding:0;color:var(--pen)}
+#dquote{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;font-style:italic}
+#grid{flex:1;min-height:0;overflow:auto;position:relative;outline:none;background:var(--sunk)}
+#ghead{position:sticky;top:0;z-index:4;display:flex;background:var(--surface);border-bottom:1px solid var(--line)}
+.h{flex:none;position:relative;border-right:1px solid var(--line);border-top:4px solid var(--g,#BFBFBF);background:color-mix(in srgb,var(--g,#BFBFBF) 16%,var(--surface));padding:3px 5px 4px;display:flex;flex-direction:column;gap:3px;height:62px}
+.h.fz{position:sticky;z-index:5}
+.h .hn{font:700 11.5px/1.2 var(--font-display);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;flex:1;padding-right:14px;cursor:default}
+.h .hm{position:absolute;top:2px;right:4px;border:0;background:none;padding:0 2px;color:var(--muted);font-size:11px}
+.h .hm.srt{color:var(--pen);font-weight:700}
+#ghead.vw .h{height:88px}
+#ghead.vw .hm{top:27px}
+.h input.dn{font-weight:700;font-family:var(--font-display);color:#123E9C;border-color:#2F6FED;background:color-mix(in srgb,#2F6FED 9%,var(--surface));height:21px;flex:none}
+.h .dn0{height:21px;flex:none}
+.h.sup{border-top-style:dashed}
+.h.sup .hn{font-weight:400;font-style:italic}
+.h.miss .hn{font-weight:400;font-style:italic;color:var(--muted)}
+.h .mkbtn{border:1px solid #2F6FED;color:#123E9C;background:var(--surface);border-radius:3px;font-size:11px;height:19px;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c.mc{background-image:repeating-linear-gradient(135deg,transparent 0 5px,rgba(47,111,237,.10) 5px 7px)!important;cursor:help}
+#vbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:5px 10px;border-bottom:2px solid #2F6FED;background:color-mix(in srgb,#2F6FED 7%,var(--surface))}
+#vname{border:1px solid transparent;border-radius:4px;background:transparent;font:700 13px var(--font-display);color:#123E9C;padding:2px 5px;width:190px}
+#vname:hover,#vname:focus{border-color:#2F6FED;background:var(--surface)}
+#vinfo{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 120px;min-width:0}
+#vdlg{position:fixed;inset:0;z-index:70;background:rgba(10,14,20,.45);display:grid;place-items:center;padding:20px}
+#vd-box{width:min(820px,100%);max-height:100%;background:var(--surface);border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.35);display:flex;flex-direction:column;overflow:hidden}
+#vd-box .ph input{width:200px}
+.vd-t{display:flex;gap:8px;align-items:center;padding:8px 12px 0}
+.vd-t input{flex:1;border:1px solid var(--line);border-radius:4px;background:var(--sunk);padding:3px 7px}
+#vd-n{padding:6px 12px;color:var(--muted);font-size:12px}
+#vd-list{overflow:auto;flex:1;min-height:120px;border-top:1px solid var(--line2);border-bottom:1px solid var(--line2)}
+.vd-g{font:700 11px var(--font-display);text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:9px 12px 3px}
+.vd-r{display:flex;gap:8px;align-items:center;padding:2px 12px}
+.vd-r:hover{background:var(--sunk)}
+.vd-r i{width:10px;height:10px;border-radius:2px;flex:none}
+.vd-n{flex:1 1 40%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vd-d{flex:1 1 40%;min-width:0;border:1px solid var(--line);border-radius:4px;background:var(--surface);padding:2px 6px}
+.vd-d:disabled,.vd-s:disabled{opacity:.35}
+.vd-s{border:1px solid var(--line);border-radius:4px;background:var(--surface);padding:1px 2px}
+.vd-e{padding:2px 12px 6px;color:var(--muted)}
+#vd-ph{max-height:130px;overflow:auto}
+.vd-f{display:flex;gap:8px;align-items:center;padding:10px 12px;border-top:1px solid var(--line)}
+.h input{width:100%;border:1px solid var(--line);border-radius:3px;background:var(--surface);padding:1px 4px;font-size:11.5px;height:19px}
+.h input:not(:placeholder-shown){border-color:var(--pen)}
+.h .rz{position:absolute;top:0;right:-3px;width:6px;height:100%;cursor:col-resize;z-index:6}
+#gbody{position:relative}
+.r{position:absolute;left:0;display:flex;height:28px}
+.c{flex:none;height:28px;padding:5px 16px 0 6px;border-right:1px solid var(--line2);border-bottom:1px solid var(--line2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--surface);position:relative;cursor:cell;user-select:none}
+.r.b .c{background:var(--sunk)}
+.r.cur .c:first-child{box-shadow:inset 3px 0 0 var(--ink)}
+.r.new .c:first-child{box-shadow:inset 3px 0 0 var(--ok);font-weight:500}
+.r.gone .c{text-decoration:line-through;color:var(--muted)}
+.h.dl{box-shadow:inset 3px 0 0 var(--pen)}
+.h.dr{box-shadow:inset -3px 0 0 var(--pen)}
+.hn[draggable=true]{cursor:grab}
+.c.fz{position:sticky;z-index:2}
+.c.fzl,.h.fzl{border-right:2px solid var(--line)}
+.c.nr{color:var(--muted)}
+.c::after{content:"";position:absolute;right:5px;top:11px;width:6px;height:6px;border-radius:50%}
+.c.st-confirmed::after{background:#3E9B6A}
+.c.st-extracted::after{background:#4A86C5}
+.c.st-corrected::after{background:#D98B1F}
+.c.st-derived::after{background:#8E72C4}
+.c.st-na::after{background:var(--line)}
+.c.st-ext::after{background:none;border:1.5px solid #2B8C8C;border-radius:1px}
+.c.st-unv::after{background:none;border:1.5px solid var(--muted)}
+.c.st-nl::after{background:var(--pen)}
+.c.rv{box-shadow:inset 0 -3px 0 #D98B1F}
+#grid.hl .c.st-confirmed{background:color-mix(in srgb,#3E9B6A 28%,var(--surface))}
+#grid.hl .c.st-extracted{background:color-mix(in srgb,#4A86C5 28%,var(--surface))}
+#grid.hl .c.st-corrected{background:color-mix(in srgb,#D98B1F 34%,var(--surface))}
+#grid.hl .c.st-derived{background:color-mix(in srgb,#8E72C4 32%,var(--surface))}
+#grid.hl .c.st-ext{background:color-mix(in srgb,#2B8C8C 26%,var(--surface))}
+#grid.hl .c.st-unv{background:color-mix(in srgb,var(--muted) 16%,var(--surface))}
+#grid.hl .c.st-na{background:color-mix(in srgb,var(--line) 75%,var(--surface))}
+#grid.hl .c.st-nl{background:color-mix(in srgb,var(--pen) 24%,var(--surface))}
+#grid.hl .c::after{display:none}
+#grid.hl .c.ed::after{display:block}
+#grid.hl .c.inr{box-shadow:inset 0 0 0 100px color-mix(in srgb,var(--ink) 14%,transparent)}
+.chk{display:inline-flex;gap:5px;align-items:center;white-space:nowrap;cursor:pointer}
+#typemenu{position:fixed;z-index:40;background:var(--surface);border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.2);padding:8px 10px;display:flex;flex-direction:column;gap:4px;min-width:270px}
+#typemenu label{display:flex;gap:7px;align-items:center;cursor:pointer}
+#typemenu i{width:10px;height:10px;border-radius:50%;flex:none}
+#typemenu span:first-of-type{flex:1}
+#typemenu .tm-n,#typemenu .tm-h{color:var(--muted);font-size:11.5px}
+#typemenu .btn{align-self:flex-start;margin-top:4px}
+#review{border-bottom:2px solid #D98B1F;background:color-mix(in srgb,#D98B1F 7%,var(--surface));padding:6px 10px;display:flex;flex-direction:column;gap:6px}
+#rvhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#rvhead b{font:700 13px var(--font-display)}
+#rvhead select{border:1px solid var(--line);border-radius:4px;background:var(--surface);padding:2px 4px;max-width:230px}
+#rvpos{color:var(--muted);font-size:12px}
+#rvbody{display:flex;flex-direction:column;gap:6px}
+#rvline{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;min-width:0}
+#rvwhat{font-weight:700;font-family:var(--font-display)}
+#rvrows{font-family:var(--font-mono);font-size:11.5px;color:var(--muted)}
+#rvtags{display:inline-flex;gap:5px;flex-wrap:wrap}
+#rvpair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rvc{border:1px solid var(--line);border-radius:6px;background:var(--surface);padding:6px 8px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.rvc.pick{border-color:var(--ok);box-shadow:inset 0 0 0 1px var(--ok)}
+.rvc small{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.rvc div{font-size:14px;font-weight:500;word-break:break-word;max-height:66px;overflow:auto}
+.rvc .btn{align-self:flex-start}
+#rvfoot{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#rved-v{color:var(--pen)}
+#rvnote{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.c.ed{background:var(--pen-soft)!important;color:var(--pen);font-weight:500}
+.c.ed::after{background:none;border:0;right:0;top:0;width:0;height:0;border-radius:0;border-top:8px solid var(--pen);border-left:8px solid transparent}
+.c.hit{box-shadow:inset 0 0 0 2px var(--hit)}
+.c.hitc{background:var(--hit)!important;color:#191D21}
+.c.inr{background:color-mix(in srgb,var(--ink) 9%,var(--surface))}
+.c.sel{outline:2px solid var(--sel);outline-offset:-2px;z-index:1}
+.c.fz.sel{z-index:3}
+.r:hover .c,.c.hc{background-image:linear-gradient(rgba(47,111,237,.07),rgba(47,111,237,.07))!important}
+.c.xr,.c.xc{background-image:linear-gradient(rgba(47,111,237,.15),rgba(47,111,237,.15))!important}
+.h.hc{background-image:linear-gradient(rgba(47,111,237,.10),rgba(47,111,237,.10))}
+.h.xc{background-image:linear-gradient(rgba(47,111,237,.22),rgba(47,111,237,.22));box-shadow:inset 0 -3px 0 #2F6FED}
+.c.xr.fz:first-child{box-shadow:inset 3px 0 0 #2F6FED}
+#cedit{position:absolute;z-index:6;border:2px solid var(--pen);background:var(--surface);padding:3px 5px;resize:none;min-height:28px;line-height:1.35;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+#status{display:flex;gap:12px;align-items:center;padding:3px 10px;border-top:1px solid var(--line);color:var(--muted);font-size:11.5px;background:var(--surface);flex-wrap:wrap}
+#legend{display:flex;gap:9px;flex-wrap:wrap;margin-left:auto}
+#legend i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:3px;vertical-align:baseline}
+.find{position:absolute;right:12px;z-index:8;display:flex;gap:4px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:4px 6px;box-shadow:0 6px 20px rgba(0,0,0,.16)}
+.find input{border:1px solid var(--line);border-radius:4px;background:var(--sunk);padding:2px 6px;width:190px}
+.find .n{color:var(--muted);font-size:11.5px;min-width:54px;text-align:center}
+.find button{border:0;background:none;padding:2px 5px;border-radius:3px}
+.find button:hover{background:var(--line2)}
+#tfind{top:118px}
+</style>
+      <div id="vbar" hidden>
+        <input id="vname" maxlength="40" aria-label="View name" title="Rename this view" spellcheck="false">
+        <span id="vinfo"></span>
+        <label class="chk" title="Show the first row of each paper and hide its other rows"><input type="checkbox" id="vone"> One row per paper</label>
+        <button class="btn" id="vedit">Edit view</button><button class="btn" id="vsave" title="Remember the current filters, sort and row setting for this view">View filters saved</button>
+      </div>
+      <div id="review" hidden>
+        <div id="rvhead"><b>Review</b><select id="rvfilt" aria-label="Which items to review"></select><span id="rvpos" role="status"></span><span class="sp"></span><button class="btn" id="rvprev" title="Previous item (P)">←</button><button class="btn" id="rvnext" title="Next item (N)">→</button><button class="btn" id="rvskip">Next undecided</button><button class="btn" id="rvclose">Close</button></div>
+        <div id="rvbody">
+          <div id="rvline"><span id="rvwhat"></span><span id="rvrows"></span><span id="rvtags"></span></div>
+          <div id="rvpair">
+            <div class="rvc" id="rva"><small id="rva-l"></small><div id="rva-v"></div><button class="btn" id="rvrej"></button></div>
+            <div class="rvc" id="rvb"><small id="rvb-l"></small><div id="rvb-v"></div><button class="btn pri" id="rvacc"></button></div>
+          </div>
+          <div id="rvfoot"><button class="btn" id="rvedit" title="Type a different value in the cell">Type another value (E)</button><button class="btn" id="rvclr" hidden>Clear decision</button><span id="rved-v"></span><span id="rvnote"></span></div>
+        </div>
+      </div>
+      <div id="detail">
+        <div id="dref"><span class="sw" id="dsw"></span><span class="col" id="dcol">Select a cell</span><span class="id" id="did"></span></div>
+        <textarea id="fx" rows="1" aria-label="Cell value" spellcheck="false"></textarea>
+        <div id="dmeta"></div>
+      </div>
+      <div class="find" id="tfind" hidden><input id="tfq" placeholder="Find in table" aria-label="Find in table"><span class="n" id="tfn"></span><button id="tfp" title="Previous (Shift+Enter)">↑</button><button id="tfnx" title="Next (Enter)">↓</button><button id="tfx" title="Close (Esc)">✕</button></div>
+      <div id="grid" tabindex="0" role="grid" aria-label="Extracted data"><div id="ghead"></div><div id="gbody"></div></div>
+      <div id="status"><span id="scount"></span><button id="sremoved" hidden style="border:0;background:none;padding:0;color:var(--pen);text-decoration:underline;font-size:11.5px"></button><span id="sedit"></span>
+        <span id="legend" title="How each value was obtained during extraction">
+          <span><i style="background:#3E9B6A"></i>confirmed</span><span><i style="background:#4A86C5"></i>extracted</span><span><i style="background:#D98B1F"></i>corrected by extractor</span><span><i style="background:#8E72C4"></i>derived</span><span><i style="border:1.5px solid var(--muted);width:5px;height:5px"></i>pre-fill, unchecked</span><span><i style="border:1.5px solid #2B8C8C;border-radius:1px;width:5px;height:5px"></i>external source</span><span><i style="background:var(--pen);border-radius:0;clip-path:polygon(0 0,100% 0,100% 100%)"></i>corrected here</span>
+        </span>
+      </div>
+    </section>
+    <div id="gutter" role="separator" aria-orientation="vertical"></div>
+    <section id="right">
+<style>
+#pbar{display:flex;gap:6px;align-items:center;padding:6px 10px;background:var(--surface);border-bottom:1px solid var(--line);flex-wrap:wrap}
+#ptitle{font:700 13px var(--font-display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:30ch}
+#pfile{color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:26ch}
+#ppage{color:var(--muted);white-space:nowrap}
+#ppage input{width:38px;border:1px solid var(--line);border-radius:3px;background:var(--sunk);text-align:right;padding:1px 3px}
+#pscroll{flex:1;min-height:0;overflow:auto;background:var(--bg);padding:12px;display:flex;flex-direction:column;align-items:center;gap:12px;position:relative}
+#pscroll.draw .tl{pointer-events:none}
+#pscroll.draw .pg{cursor:crosshair}
+.pg{position:relative;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.22);flex:none}
+.pg canvas{position:absolute;inset:0;width:100%;height:100%}
+.tl{position:absolute;inset:0;overflow:hidden;line-height:1;opacity:1}
+.tl span{position:absolute;color:transparent;white-space:pre;transform-origin:0 0;font-family:sans-serif;cursor:text}
+.tl ::selection{background:rgba(40,110,220,.32)}
+.ov{position:absolute;inset:0;pointer-events:none}
+.ov div{position:absolute}
+.ov .man{border:1.5px dashed var(--pen-fixed,#C4122F);mix-blend-mode:multiply}
+.ov .foc.fl{background:var(--fc,#FFD966);mix-blend-mode:multiply;opacity:0;animation:flash .45s ease-in-out 2}
+.ov .obs{background:repeating-linear-gradient(135deg,rgba(90,90,90,.0) 0 4px,rgba(60,60,60,.55) 4px 5.5px);outline:2px solid #666;outline-offset:2px}
+.ov .obs::before{content:"obsolete";position:absolute;left:0;top:-15px;font:700 10px var(--font-body);background:#666;color:#fff;padding:0 4px;border-radius:2px;white-space:nowrap}
+.ov .hit{background:rgba(255,225,77,.45);outline:1px solid #B89600}
+.ov .hit.cur{background:rgba(255,150,0,.5);outline:2px solid #C4122F}
+.ov .box{border:2px dashed #C4122F;background:rgba(196,18,47,.08)}
+@keyframes flash{0%,100%{opacity:0}50%{opacity:1}}
+#pempty{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);text-align:center;padding:30px;pointer-events:none}
+#pfind{top:52px}
+#pnote{color:var(--muted);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:38ch}
+</style>
+      <div id="pbar">
+        <div id="ptitle">No paper open</div><div id="pfile"></div>
+        <div class="sp"></div>
+        <span id="pnote" role="status"></span>
+        <span id="ppage"><input id="pnum" aria-label="Page" value="0"> / <span id="pcount">0</span></span>
+        <button class="btn" id="zout" title="Zoom out">−</button><button class="btn" id="zfit" title="Fit width">Fit</button><button class="btn" id="zin" title="Zoom in">+</button>
+        <button class="btn" id="pfbtn" title="Find in this paper (Cmd/Ctrl+F)">Find</button>
+        <button class="btn" id="cellfind" title="Search the paper for the selected cell's value" disabled>Find cell value</button>
+        <button class="btn" id="linktext" title="Link the text you selected in the paper to the selected cell" disabled>Link selected text</button>
+        <button class="btn" id="drawbox" title="Drag a box in the paper and link it to the selected cell" disabled>Draw box</button>
+      </div>
+      <div class="find" id="pfind" hidden><input id="pfq" placeholder="Find in paper" aria-label="Find in paper"><span class="n" id="pfn"></span><button id="pfp" title="Previous">↑</button><button id="pfnx" title="Next">↓</button><button id="pfx" title="Close">✕</button></div>
+      <div id="pscroll" tabindex="0"><div id="pempty">Select a row to open its paper.</div></div>
+    </section>
+  </main>
+</div>
+
+<style>
+#papers,#settings{position:fixed;top:0;right:0;bottom:0;width:min(440px,94vw);background:var(--surface);border-left:1px solid var(--line);z-index:30;display:flex;flex-direction:column;box-shadow:-10px 0 30px rgba(0,0,0,.18)}
+.ph{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.ph h2{font:700 15px var(--font-display);margin:0;flex:1}
+.ph input{border:1px solid var(--line);border-radius:4px;background:var(--sunk);padding:3px 7px;width:170px}
+#plist{flex:1;overflow:auto;padding:6px 0}
+#plist .dir{font:700 11px var(--font-display);text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:9px 12px 3px;word-break:break-all}
+#plist button{display:flex;gap:8px;width:100%;border:0;background:none;text-align:left;padding:4px 12px;align-items:baseline}
+#plist button:hover{background:var(--sunk)}
+#plist button.cur{background:var(--pen-soft)}
+#plist .fn{flex:1;word-break:break-all}
+#plist .tg{color:var(--muted);font-size:11px;white-space:nowrap}
+#sbody{padding:12px;overflow:auto;display:flex;flex-direction:column;gap:16px}
+#sbody h3{font:700 12px var(--font-display);text-transform:uppercase;letter-spacing:.05em;margin:0 0 6px}
+#sbody label{display:flex;gap:8px;align-items:center;margin:3px 0}
+#sbody input[type=text]{flex:1;border:1px solid var(--line);border-radius:4px;background:var(--sunk);padding:3px 7px}
+#sbody select{border:1px solid var(--line);border-radius:4px;background:var(--sunk);padding:2px 4px}
+#sbody .g{display:flex;gap:8px;align-items:center;margin:3px 0}
+#sbody .g .sw{width:12px;height:12px;border-radius:2px;flex:none}
+#sbody .g span{flex:1}
+#sbody p{margin:0;color:var(--muted)}
+#menu{position:fixed;z-index:40;background:var(--surface);border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.2);padding:4px;display:flex;flex-direction:column;min-width:190px}
+#menu button{border:0;background:none;text-align:left;padding:5px 9px;border-radius:4px}
+#menu button:hover{background:var(--sunk)}
+#tip{position:fixed;z-index:50;max-width:380px;background:var(--ink);color:var(--surface);border-radius:5px;padding:6px 8px;font-size:12px;pointer-events:none;white-space:pre-wrap;word-break:break-word;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+#toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);z-index:60;background:var(--ink);color:var(--surface);border-radius:6px;padding:7px 12px;display:flex;gap:10px;align-items:center;max-width:80vw}
+#toast button{border:1px solid currentColor;background:none;color:inherit;border-radius:4px;padding:1px 7px}
+</style>
+<aside id="papers" hidden aria-label="All papers">
+  <div class="ph"><h2>Full-text PDFs</h2><input id="pq" placeholder="Filter" aria-label="Filter papers"><button class="btn" id="pclose">Close</button></div>
+  <div id="plist"></div>
+</aside>
+<aside id="settings" hidden aria-label="Settings">
+  <div class="ph"><h2>Settings</h2><button class="btn" id="sclose">Close</button></div>
+  <div id="sbody">
+    <div><h3>Reviewer</h3><label>Name <input type="text" id="reviewer" placeholder="Recorded with each correction"></label></div>
+    <div><h3>Column groups by view</h3><p>Which button shows each column group. Identity columns stay visible in every view.</p><div id="gmap"></div></div>
+    <div id="fontset"><h3>Typeface</h3><p id="fontstate"></p></div>
+    <div><h3>Project</h3><p id="projinfo"></p><div style="margin-top:8px"><button class="btn" id="closeproj">Open another project</button></div></div>
+  </div>
+</aside>
+<div id="vdlg" hidden role="dialog" aria-modal="true" aria-labelledby="vd-h"><div id="vd-box">
+  <div class="ph"><h2 id="vd-h">Edit view</h2><input id="vd-q" placeholder="Find a column" aria-label="Find a column"></div>
+  <label class="vd-t">Table title <input type="text" id="vd-title" placeholder="Caption used when this table is written out"></label>
+  <div id="vd-n"></div>
+  <div id="vd-list"></div>
+  <div class="vd-g">Table columns that are not in the master data</div>
+  <div id="vd-ph"></div>
+  <div class="vd-f"><button class="btn" id="vd-addph">Add placeholder column</button><button class="btn" id="vd-del">Delete view</button><span class="sp"></span><button class="btn" id="vd-cancel">Cancel</button><button class="btn pri" id="vd-done">Done</button></div>
+</div></div>
+<div id="menu" hidden></div>
+<div id="typemenu" hidden></div>
+<div id="tip" hidden></div>
+<div id="toast" hidden role="status"></div>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

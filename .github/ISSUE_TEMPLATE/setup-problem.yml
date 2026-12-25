@@ -1,0 +1,20 @@
+name: Setup problem
+description: Setup stopped, or something doesn't work after setup
+labels: [setup]
+body:
+  - type: dropdown
+    id: os
+    attributes:
+      label: Computer
+      options: ["Mac (Apple silicon)", "Mac (Intel)", "Windows 11", "Windows 10", "Not sure"]
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes: {label: "macOS or Windows version (Apple menu > About This Mac, or Settings > System > About)"}
+  - type: textarea
+    id: what
+    attributes: {label: What happened, description: "What you clicked or typed, and what you saw. A screenshot helps."}
+    validations: {required: true}
+  - type: textarea
+    id: log
+    attributes: {label: setup-log.txt, description: "Paste the file from your SRMA-Workflow folder, or drag it here.", render: text}
